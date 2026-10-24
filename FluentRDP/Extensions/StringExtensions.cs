@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
 namespace FluentRDP.Extensions;
@@ -11,31 +12,99 @@ namespace FluentRDP.Extensions;
 /// </summary>
 internal static partial class StringExtensions
 {
+    /// <summary>
+    /// Determines whether the given value is a valid hostname or IP address, optionally followed
+    /// by an RDP port. Supported formats: hostname, IPv4, IPv6, hostname:port, IPv4:port,
+    /// [IPv6], and [IPv6]:port.
+    /// </summary>
     public static bool IsValidHostname([NotNullWhen(true)] this string? ipaddressOrHostname)
+        => ipaddressOrHostname.TryParseHostAndPort(out _, out _);
+
+    /// <summary>
+    /// Parses a hostname or IP address with an optional port.
+    /// IPv6 addresses with a port must be enclosed in brackets (e.g. "[2001:db8::1]:3389");
+    /// an unbracketed IPv6 address is treated as an address without a port.
+    /// </summary>
+    public static bool TryParseHostAndPort(this string? hostAndPort, out string host, out int? port)
     {
-        if (string.IsNullOrWhiteSpace(ipaddressOrHostname))
+        host = string.Empty;
+        port = null;
+
+        if (string.IsNullOrWhiteSpace(hostAndPort))
             return false;
 
-        // Normalize whitespace
-        ipaddressOrHostname = ipaddressOrHostname.Trim();
+        var value = hostAndPort.Trim();
+
+        if (value.StartsWith('['))
+        {
+            var closingBracket = value.IndexOf(']');
+            if (closingBracket < 0)
+                return false;
+
+            var ipv6Host = value[1..closingBracket];
+            if (!IPAddress.TryParse(ipv6Host, out var ipv6Address) ||
+                ipv6Address.AddressFamily != AddressFamily.InterNetworkV6)
+                return false;
+
+            var remainder = value[(closingBracket + 1)..];
+            if (remainder.Length > 0)
+            {
+                if (remainder[0] != ':' || !TryParsePort(remainder[1..], out var bracketedPort))
+                    return false;
+
+                port = bracketedPort;
+            }
+
+            host = ipv6Host;
+            return true;
+        }
+
+        // Without brackets a colon is part of the IPv6 address itself, not a port separator.
+        if (IPAddress.TryParse(value, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            host = value;
+            return true;
+        }
+
+        var portSeparatorIndex = value.LastIndexOf(':');
+        if (portSeparatorIndex >= 0)
+        {
+            if (!TryParsePort(value[(portSeparatorIndex + 1)..], out var parsedPort))
+                return false;
+
+            host = value[..portSeparatorIndex];
+            port = parsedPort;
+        }
+        else
+        {
+            host = value;
+        }
+
+        return IsValidHost(host);
+    }
+
+    private static bool IsValidHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+            return false;
+
+        host = host.Trim();
 
         // Length limit for a FQDN in ASCII (after IDN conversion)
         // Max 253 characters for the whole name, 63 per label
-        var exceed253CharLimit = ipaddressOrHostname.Length > 253;
-        if (exceed253CharLimit)
+        var hostWithoutTrailingDot = host.TrimEnd('.');
+        if (string.IsNullOrEmpty(hostWithoutTrailingDot) || hostWithoutTrailingDot.Length > 253)
             return false;
 
-        var isValidIpaddress = IPAddress.TryParse(ipaddressOrHostname, out _);
-        if (isValidIpaddress)
+        if (IPAddress.TryParse(host, out _))
             return true;
 
         string asciiHost;
-        try { asciiHost = ToAscii(ipaddressOrHostname); }
+        try { asciiHost = ToAscii(host); }
         catch (ArgumentException) { return false; }
 
         // Now validate the ASCII (LDH / punycode) form
-        exceed253CharLimit = asciiHost.Length > 253;
-        if (exceed253CharLimit)
+        if (asciiHost.Length > 253)
             return false;
 
         // Remove optional trailing dot for label checks
@@ -56,6 +125,10 @@ internal static partial class StringExtensions
 
         return true;
     }
+
+    private static bool TryParsePort(string portValue, out int port)
+        => int.TryParse(portValue, NumberStyles.None, CultureInfo.InvariantCulture, out port)
+           && port is >= 1 and <= 65535;
 
     /// <summary>
     /// Extracts username and domain from a string value.

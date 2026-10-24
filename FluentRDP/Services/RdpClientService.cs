@@ -10,7 +10,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -210,12 +209,13 @@ internal sealed class RdpClientService : IDisposable
         var extendedSettings = (IMsRdpExtendedSettings)_rdpClient;
 
         #region Connection options
-        var (host, port) = ParseHostAndPort(_connectionSettings.Hostname);
+        if (!_connectionSettings.Hostname.TryParseHostAndPort(out var host, out var port))
+            throw new ArgumentException("Invalid hostname / IP address format.", nameof(_connectionSettings.Hostname));
 
         _rdpClient.Server = host;
 
-        if (!string.IsNullOrWhiteSpace(port))
-            _rdpClient.AdvancedSettings9.RDPPort = int.Parse(port);
+        if (port != null)
+            _rdpClient.AdvancedSettings9.RDPPort = port.Value;
 
         if (_connectionSettings.Domain != null)
             _rdpClient.Domain = _connectionSettings.Domain;
@@ -319,20 +319,6 @@ internal sealed class RdpClientService : IDisposable
         if (_connectionSettings.PinConnectionBar != null)
             _rdpClient.AdvancedSettings9.PinConnectionBar = _connectionSettings.PinConnectionBar.Value;
         #endregion Experience options
-    }
-
-    private static (string Host, string Port) ParseHostAndPort(string? hostname)
-    {
-        var hostPortMatch = Regex.Match(hostname ?? string.Empty, @"^(?<host>(?:\[([0-9a-fA-F:]+)\])|([^:\[\]]+))(?::(?<port>\d+))?$");
-        if (!hostPortMatch.Success)
-            throw new ArgumentException("Invalid hostname / IP address format.", nameof(hostname));
-
-        var host = hostPortMatch.Groups["host"].Value;
-        var port = hostPortMatch.Groups["port"].Value;
-        if (string.IsNullOrWhiteSpace(host))
-            throw new ArgumentException("No hostname / IP address specified.", nameof(hostname));
-
-        return (host, port);
     }
 
     private void ApplyCameraRedirection(string camerasToRedirect)
