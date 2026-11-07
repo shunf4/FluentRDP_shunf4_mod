@@ -107,6 +107,13 @@ internal class ConnectionSettings
     public bool? SmartSizing { get; set; }
 
     /// <summary>
+    /// Gets or sets whether to scale the remote desktop locally to fit the window while
+    /// preserving the aspect ratio (pillar/letterbox). The remote resolution stays fixed.
+    /// </summary>
+    [RdpFile("local scaling", DefaultValue = "0")]
+    public bool? LocalScaling { get; set; }
+
+    /// <summary>
     /// Gets or sets whether to enable automatic resize
     /// </summary>
     [RdpFile("dynamic resolution", DefaultValue = "1")]

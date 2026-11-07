@@ -139,6 +139,8 @@ internal class CommandLineOptions
                 (uint? v) => settings.Connection.ScaleFactor = v },
             { "smart-sizing", "Enable SmartSizing (bitmap scaling)",
                 v => settings.Connection.SmartSizing = v != null ? true: null },
+            { "local-scaling", "Scale the remote desktop locally to fit the window, preserving the aspect ratio (keeps the remote resolution fixed)",
+                v => settings.Connection.LocalScaling = v != null ? true: null },
             { "no-auto-resize", "Disable automatic resize on window resize",
                 v => settings.Connection.AutoResize = v != null ? false: null },
             { "f|fullscreen", "Start in full-screen mode",
@@ -417,6 +419,7 @@ internal class CommandLineOptions
                 --color-depth <depth>           Color depth: 8, 15, 16, 24, 32 (default: 32)
                 --scale, --scale-factor <pct>   DPI scale: 100, 125, 150, 200, etc. (0 = auto, default: 0)
                 --smart-sizing                  Enable SmartSizing (bitmap scaling)
+                --local-scaling                 Scale locally to fit window, preserving aspect ratio
                 --no-auto-resize                Disable auto-resize on window resize
                 -f, --fullscreen                Start in fullscreen mode
                 --all-monitors, --multimon      Use all monitors (span across monitors)

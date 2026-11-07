@@ -56,6 +56,11 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
     public event EventHandler<ZoomLevelEventArgs>? ZoomLevelRequested;
 
     /// <summary>
+    /// Event raised when the Local Scaling menu item is clicked
+    /// </summary>
+    public event EventHandler? LocalScalingRequested;
+
+    /// <summary>
     /// Attaches this service to a window handle and initializes the system menu
     /// </summary>
     /// <param name="form">The window to attach to</param>
@@ -109,6 +114,22 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
         Interop.CheckMenuItem(_zoomSubMenu, menuIdToCheck, Interop.MF_BYCOMMAND | Interop.MF_CHECKED);
     }
 
+    /// <summary>
+    /// Updates the checkmark on the Local Scaling menu item
+    /// </summary>
+    /// <param name="localScaling">Whether local scaling is enabled</param>
+    public void UpdateLocalScalingCheckmark(bool? localScaling)
+    {
+        var systemMenu = Interop.GetSystemMenu(Handle, false);
+        if (systemMenu == IntPtr.Zero)
+            return;
+
+        var flags = Interop.MF_BYCOMMAND
+            | (localScaling == true ? Interop.MF_CHECKED : Interop.MF_UNCHECKED);
+
+        Interop.CheckMenuItem(systemMenu, Interop.SC_LOCALSCALING, flags);
+    }
+
     private void InitializeSystemMenu()
     {
         var systemMenu = Interop.GetSystemMenu(Handle, false);
@@ -134,6 +155,9 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
 
         // Add Zoom submenu to system menu
         Interop.AppendMenu(systemMenu, Interop.MF_POPUP, (int)_zoomSubMenu, "&Zoom");
+
+        // Add Local Scaling toggle
+        Interop.AppendMenu(systemMenu, Interop.MF_STRING, Interop.SC_LOCALSCALING, "Local &Scaling");
 
         // Add separator before settings
         Interop.AppendMenu(systemMenu, Interop.MF_SEPARATOR, 0, string.Empty);
@@ -169,6 +193,10 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
 
                 case Interop.SC_SETTINGS:
                     SettingsRequested?.Invoke(this, EventArgs.Empty);
+                    return;
+
+                case Interop.SC_LOCALSCALING:
+                    LocalScalingRequested?.Invoke(this, EventArgs.Empty);
                     return;
 
                 case Interop.SC_ZOOM_100:

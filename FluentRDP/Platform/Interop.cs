@@ -82,6 +82,7 @@ internal static class Interop
     public const int SC_ZOOM_300 = 0x100A;
     public const int SC_ZOOM_400 = 0x100B;
     public const int SC_ZOOM_500 = 0x100C;
+    public const int SC_LOCALSCALING = 0x100D;
 
     // Console Constants
     public const int ATTACH_PARENT_PROCESS = -1;

@@ -8,6 +8,7 @@ using MSTSCLib;
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -24,10 +25,12 @@ internal sealed class RdpClientService : IDisposable
 
     private readonly SemaphoreSlim _connectionSemaphore = new(1, 1);
     private readonly Control _container;
+    private readonly Color _originalContainerBackColor;
     private ConnectionSettings? _connectionSettings;
     private AxMsRdpClient10NotSafeForScripting? _rdpControl;
     private MsRdpClient10NotSafeForScripting? _rdpClient;
     private bool _fullScreen;
+    private bool _localScalingApplied;
 
     public bool FullScreen { get => _fullScreen; set => SetFullScreen(value, false); }
     public bool IsConnected => _rdpClient?.Connected == 1;
@@ -40,10 +43,13 @@ internal sealed class RdpClientService : IDisposable
     public RdpClientService(Control container)
     {
         _container = container;
+        _originalContainerBackColor = container.BackColor;
 
         var form = container.FindForm();
         if (form == null)
             throw new ArgumentException("The provided container is not part of a Form.", nameof(container));
+
+        _container.SizeChanged += Container_SizeChanged;
     }
 
     public void Connect(ConnectionSettings connectionSettings)
@@ -80,6 +86,8 @@ internal sealed class RdpClientService : IDisposable
                 nameof(ConnectionSettings.Height),
                 nameof(ConnectionSettings.ScaleFactor),
                 nameof(ConnectionSettings.AutoResize),
+                nameof(ConnectionSettings.SmartSizing),
+                nameof(ConnectionSettings.LocalScaling),
                 nameof(ConnectionSettings.ScreenMode),
                 nameof(ConnectionSettings.BadgeColor),
                 nameof(ConnectionSettings.LastConnected)
@@ -174,6 +182,12 @@ internal sealed class RdpClientService : IDisposable
         _rdpControl.Dispose();
         _rdpControl = null;
         _rdpClient = null;
+
+        if (_localScalingApplied)
+        {
+            _container.BackColor = _originalContainerBackColor;
+            _localScalingApplied = false;
+        }
     }
 
     private void WireRdpControlEvents()
@@ -205,7 +219,8 @@ internal sealed class RdpClientService : IDisposable
         Debug.Assert(_connectionSettings is not null);
         Debug.Assert(_rdpClient is not null);
 
-        var fixedSize = _connectionSettings.AutoResize == false;
+        var localScaling = _connectionSettings.LocalScaling == true;
+        var fixedSize = _connectionSettings.AutoResize == false || localScaling;
         var extendedSettings = (IMsRdpExtendedSettings)_rdpClient;
 
         #region Connection options
@@ -246,11 +261,17 @@ internal sealed class RdpClientService : IDisposable
         #endregion Connection options
 
         #region Display options
-        if (fixedSize && _connectionSettings.Width != null)
-            _rdpClient.DesktopWidth = _connectionSettings.Width.Value;
+        if (fixedSize)
+        {
+            var width = _connectionSettings.Width ?? (localScaling ? _container.ClientSize.Width : (int?)null);
+            var height = _connectionSettings.Height ?? (localScaling ? _container.ClientSize.Height : (int?)null);
 
-        if (fixedSize && _connectionSettings.Height != null)
-            _rdpClient.DesktopHeight = _connectionSettings.Height.Value;
+            if (width != null)
+                _rdpClient.DesktopWidth = width.Value;
+
+            if (height != null)
+                _rdpClient.DesktopHeight = height.Value;
+        }
 
         if (_connectionSettings.ColorDepth != null)
             _rdpClient.ColorDepth = _connectionSettings.ColorDepth.Value;
@@ -259,7 +280,9 @@ internal sealed class RdpClientService : IDisposable
         extendedSettings.set_Property(DESKTOP_SCALE_FACTOR_PROPERTY, scaleFactor);
         extendedSettings.set_Property(DEVICE_SCALE_FACTOR_PROPERTY, DEVICE_SCALE_FACTOR);
 
-        if (_connectionSettings.SmartSizing != null)
+        if (localScaling)
+            _rdpClient.AdvancedSettings9.SmartSizing = true;
+        else if (_connectionSettings.SmartSizing != null)
             _rdpClient.AdvancedSettings9.SmartSizing = _connectionSettings.SmartSizing.Value;
 
         ((IMsRdpClientNonScriptable5)_rdpClient).UseMultimon = _connectionSettings.UseAllMonitors == true;
@@ -319,6 +342,8 @@ internal sealed class RdpClientService : IDisposable
         if (_connectionSettings.PinConnectionBar != null)
             _rdpClient.AdvancedSettings9.PinConnectionBar = _connectionSettings.PinConnectionBar.Value;
         #endregion Experience options
+
+        ApplyLocalScaling();
     }
 
     private void ApplyCameraRedirection(string camerasToRedirect)
@@ -416,7 +441,8 @@ internal sealed class RdpClientService : IDisposable
 
         _connectionSettings = connectionSettings.Clone();
 
-        var isAutoSize = _connectionSettings.AutoResize != false;
+        var localScaling = _connectionSettings.LocalScaling == true;
+        var isAutoSize = _connectionSettings.AutoResize != false && !localScaling;
         var disconnected = _rdpClient.Connected != 1;
         var useAllMonitors = _connectionSettings.UseAllMonitors == true;
         if (disconnected || useAllMonitors)
@@ -424,15 +450,22 @@ internal sealed class RdpClientService : IDisposable
 
         var currentWidth = (uint)_rdpClient.DesktopWidth;
         var currentHeight = (uint)_rdpClient.DesktopHeight;
-        var updatedWidth = isAutoSize ? (uint)_container.Size.Width : (uint)(_connectionSettings.Width ?? _container.Size.Width);
-        var updatedHeight = isAutoSize ? (uint)_container.Size.Height : (uint)(_connectionSettings.Height ?? _container.Size.Height);
+        var updatedWidth = localScaling
+            ? (uint)(_connectionSettings.Width ?? (int)currentWidth)
+            : isAutoSize ? (uint)_container.Size.Width : (uint)(_connectionSettings.Width ?? _container.Size.Width);
+        var updatedHeight = localScaling
+            ? (uint)(_connectionSettings.Height ?? (int)currentHeight)
+            : isAutoSize ? (uint)_container.Size.Height : (uint)(_connectionSettings.Height ?? _container.Size.Height);
 
         var extendedSettings = (IMsRdpExtendedSettings)_rdpClient;
         var currentScaleFactor = (uint)extendedSettings.get_Property(DESKTOP_SCALE_FACTOR_PROPERTY);
         var updatedScaleFactor = _connectionSettings.ScaleFactor ?? currentScaleFactor;
 
         if (currentWidth == updatedWidth && currentHeight == updatedHeight && currentScaleFactor == updatedScaleFactor)
+        {
+            ApplyLocalScaling();
             return;
+        }
 
         try
         {
@@ -442,6 +475,72 @@ internal sealed class RdpClientService : IDisposable
                 _rdpClient.Reconnect(updatedWidth, updatedHeight);
         }
         catch (COMException) { }
+
+        ApplyLocalScaling();
+    }
+
+    private void Container_SizeChanged(object? sender, EventArgs e)
+        => ApplyLocalScaling();
+
+    /// <summary>
+    /// Applies aspect-preserving local scaling by sizing the RDP control to the largest
+    /// rectangle that fits the container. SmartSizing then scales the remote image into
+    /// that rectangle without deforming it; the remote resolution stays unchanged.
+    /// </summary>
+    private void ApplyLocalScaling()
+    {
+        var rdpControl = _rdpControl;
+        var rdpClient = _rdpClient;
+        var connectionSettings = _connectionSettings;
+
+        if (rdpControl == null || rdpClient == null || connectionSettings == null)
+            return;
+
+        var enabled = connectionSettings.LocalScaling == true
+            && connectionSettings.UseAllMonitors != true
+            && !_fullScreen;
+
+        if (!enabled)
+        {
+            rdpClient.AdvancedSettings9.SmartSizing = connectionSettings.SmartSizing == true;
+
+            if (_localScalingApplied)
+            {
+                rdpControl.Dock = DockStyle.Fill;
+                _container.BackColor = _originalContainerBackColor;
+                _localScalingApplied = false;
+            }
+
+            return;
+        }
+
+        var remoteWidth = connectionSettings.Width ?? rdpClient.DesktopWidth;
+        var remoteHeight = connectionSettings.Height ?? rdpClient.DesktopHeight;
+        var containerSize = _container.ClientSize;
+
+        if (remoteWidth <= 0 || remoteHeight <= 0 || containerSize.Width <= 0 || containerSize.Height <= 0)
+            return;
+
+        var scale = Math.Min(
+            (double)containerSize.Width / remoteWidth,
+            (double)containerSize.Height / remoteHeight);
+
+        var width = Math.Max(1, (int)Math.Round(remoteWidth * scale));
+        var height = Math.Max(1, (int)Math.Round(remoteHeight * scale));
+        var x = (containerSize.Width - width) / 2;
+        var y = (containerSize.Height - height) / 2;
+
+        if (rdpControl.Dock != DockStyle.None)
+            rdpControl.Dock = DockStyle.None;
+
+        rdpControl.Bounds = new Rectangle(x, y, width, height);
+        rdpClient.AdvancedSettings9.SmartSizing = true;
+
+        if (!_localScalingApplied)
+        {
+            _container.BackColor = Color.Black;
+            _localScalingApplied = true;
+        }
     }
 
     private void SetFullScreen(bool value, bool forceIfDisconnected)
@@ -455,6 +554,7 @@ internal sealed class RdpClientService : IDisposable
 
         _fullScreen = value;
         _rdpControl?.FullScreen = value;
+        ApplyLocalScaling();
 
         var fullScreenEventArgs = new FullScreenEventArgs(_fullScreen, _connectionSettings?.UseAllMonitors ?? false);
         FullScreenChanged?.Invoke(this, fullScreenEventArgs);
@@ -464,7 +564,10 @@ internal sealed class RdpClientService : IDisposable
         => _rdpClient?.GetErrorDescription((uint)reasonCode, (uint)_rdpClient.ExtendedDisconnectReason);
 
     private void OnConnected(object? sender, EventArgs e)
-        => Connected?.Invoke(this, EventArgs.Empty);
+    {
+        ApplyLocalScaling();
+        Connected?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnDisconnected(object? sender, IMsTscAxEvents_OnDisconnectedEvent e)
     {
@@ -486,6 +589,9 @@ internal sealed class RdpClientService : IDisposable
 
     #region IDisposable Support
     public void Dispose()
-        => CleanupConnection(DisconnectReasonCode.LocalNotError, DisconnectReasonCodeExt.NoInfo, false);
+    {
+        _container.SizeChanged -= Container_SizeChanged;
+        CleanupConnection(DisconnectReasonCode.LocalNotError, DisconnectReasonCodeExt.NoInfo, false);
+    }
     #endregion IDisposable Support
 }

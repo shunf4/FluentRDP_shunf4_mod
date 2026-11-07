@@ -134,6 +134,8 @@ public partial class FormSettings : Form
         cmbHeight.Text = settings.Height.ToString();
         chkAutoResize.CheckState = GetCheckState(settings.AutoResize);
         chkSmartSizing.CheckState = GetCheckState(settings.SmartSizing);
+        chkLocalScaling.CheckState = GetCheckState(settings.LocalScaling);
+        UpdateScalingControlsState();
         SetComboBoxValue(cmbScaleFactor, settings.ScaleFactor);
         SetComboBoxValue(cmbColorDepth, settings.ColorDepth);
         chkEnableCompression.CheckState = GetCheckState(settings.EnableCompression);
@@ -174,6 +176,7 @@ public partial class FormSettings : Form
         updatedConnectionSettings.Height = string.IsNullOrWhiteSpace(cmbHeight.Text) ? null : int.Parse(cmbHeight.Text);
         updatedConnectionSettings.AutoResize = GetBoolValue(chkAutoResize.CheckState);
         updatedConnectionSettings.SmartSizing = GetBoolValue(chkSmartSizing.CheckState);
+        updatedConnectionSettings.LocalScaling = GetBoolValue(chkLocalScaling.CheckState);
         updatedConnectionSettings.ScaleFactor = GetComboBoxValue<uint?>(cmbScaleFactor);
         updatedConnectionSettings.ColorDepth = GetComboBoxValue<int?>(cmbColorDepth);
         updatedConnectionSettings.EnableCompression = GetBoolValue(chkEnableCompression.CheckState);
@@ -385,6 +388,19 @@ public partial class FormSettings : Form
     {
         if (chkSmartSizing.Checked)
             chkAutoResize.Checked = false;
+    }
+
+    private void chkLocalScaling_CheckedChanged(object sender, EventArgs e)
+    {
+        UpdateScalingControlsState();
+        AdjustWidthAndHeightValues();
+    }
+
+    private void UpdateScalingControlsState()
+    {
+        var localScalingIsActive = chkLocalScaling.CheckState == CheckState.Checked;
+        chkAutoResize.Enabled = !localScalingIsActive;
+        chkSmartSizing.Enabled = !localScalingIsActive;
     }
 
     private void btnSave_Click(object sender, EventArgs e)

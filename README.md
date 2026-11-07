@@ -5,6 +5,7 @@ Modern RDP client with live window resizing and zoom (by DPI). Drop-in replaceme
 ## Features
 
 - **Dynamic Window Resizing**: Automatically adjusts the remote desktop resolution as you resize the window
+- **Local Scaling**: Scale the remote desktop locally to fit the window while preserving the aspect ratio (pillar/letterbox), keeping the remote resolution fixed
 - **Zoomable (by DPI)**: Adjustable zoom levels via DPI scaling for better readability
 - **RDP File Support**: Load and save connection settings from standard `.rdp` files
 - **Command-Line Interface**: Full-featured CLI for automation and scripting

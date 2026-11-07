@@ -53,6 +53,7 @@ namespace FluentRDP.UI
             chkAutoResize = new System.Windows.Forms.CheckBox();
             cmbScreenMode = new System.Windows.Forms.ComboBox();
             chkSmartSizing = new System.Windows.Forms.CheckBox();
+            chkLocalScaling = new System.Windows.Forms.CheckBox();
             cmbScaleFactor = new System.Windows.Forms.ComboBox();
             lblScaleFactor = new System.Windows.Forms.Label();
             cmbColorDepth = new System.Windows.Forms.ComboBox();
@@ -248,6 +249,7 @@ namespace FluentRDP.UI
             grpDisplay.Controls.Add(chkAutoResize);
             grpDisplay.Controls.Add(cmbScreenMode);
             grpDisplay.Controls.Add(chkSmartSizing);
+            grpDisplay.Controls.Add(chkLocalScaling);
             grpDisplay.Controls.Add(cmbScaleFactor);
             grpDisplay.Controls.Add(lblScaleFactor);
             grpDisplay.Controls.Add(cmbColorDepth);
@@ -256,7 +258,7 @@ namespace FluentRDP.UI
             grpDisplay.Controls.Add(lblWidthHeight);
             grpDisplay.Location = new System.Drawing.Point(349, 12);
             grpDisplay.Name = "grpDisplay";
-            grpDisplay.Size = new System.Drawing.Size(326, 212);
+            grpDisplay.Size = new System.Drawing.Size(326, 237);
             grpDisplay.TabIndex = 2;
             grpDisplay.TabStop = false;
             grpDisplay.Text = "Display";
@@ -293,7 +295,7 @@ namespace FluentRDP.UI
             // chkEnableBitmapPersistence
             // 
             chkEnableBitmapPersistence.AutoSize = true;
-            chkEnableBitmapPersistence.Location = new System.Drawing.Point(8, 188);
+            chkEnableBitmapPersistence.Location = new System.Drawing.Point(8, 213);
             chkEnableBitmapPersistence.Name = "chkEnableBitmapPersistence";
             chkEnableBitmapPersistence.Size = new System.Drawing.Size(164, 19);
             chkEnableBitmapPersistence.TabIndex = 14;
@@ -303,7 +305,7 @@ namespace FluentRDP.UI
             // chkEnableCompression
             // 
             chkEnableCompression.AutoSize = true;
-            chkEnableCompression.Location = new System.Drawing.Point(8, 163);
+            chkEnableCompression.Location = new System.Drawing.Point(8, 188);
             chkEnableCompression.Name = "chkEnableCompression";
             chkEnableCompression.Size = new System.Drawing.Size(132, 19);
             chkEnableCompression.TabIndex = 13;
@@ -350,11 +352,22 @@ namespace FluentRDP.UI
             chkSmartSizing.UseVisualStyleBackColor = true;
             chkSmartSizing.CheckedChanged += chkSmartSizing_CheckedChanged;
             // 
+            // chkLocalScaling
+            // 
+            chkLocalScaling.AutoSize = true;
+            chkLocalScaling.Location = new System.Drawing.Point(123, 105);
+            chkLocalScaling.Name = "chkLocalScaling";
+            chkLocalScaling.Size = new System.Drawing.Size(190, 19);
+            chkLocalScaling.TabIndex = 9;
+            chkLocalScaling.Text = "Local scaling (keep aspect ratio)";
+            chkLocalScaling.UseVisualStyleBackColor = true;
+            chkLocalScaling.CheckedChanged += chkLocalScaling_CheckedChanged;
+            // 
             // cmbScaleFactor
             // 
             cmbScaleFactor.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             cmbScaleFactor.FormattingEnabled = true;
-            cmbScaleFactor.Location = new System.Drawing.Point(123, 105);
+            cmbScaleFactor.Location = new System.Drawing.Point(123, 130);
             cmbScaleFactor.Name = "cmbScaleFactor";
             cmbScaleFactor.Size = new System.Drawing.Size(190, 23);
             cmbScaleFactor.TabIndex = 10;
@@ -362,7 +375,7 @@ namespace FluentRDP.UI
             // lblScaleFactor
             // 
             lblScaleFactor.AutoSize = true;
-            lblScaleFactor.Location = new System.Drawing.Point(6, 108);
+            lblScaleFactor.Location = new System.Drawing.Point(6, 133);
             lblScaleFactor.Name = "lblScaleFactor";
             lblScaleFactor.Size = new System.Drawing.Size(94, 15);
             lblScaleFactor.TabIndex = 9;
@@ -372,7 +385,7 @@ namespace FluentRDP.UI
             // 
             cmbColorDepth.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             cmbColorDepth.FormattingEnabled = true;
-            cmbColorDepth.Location = new System.Drawing.Point(123, 134);
+            cmbColorDepth.Location = new System.Drawing.Point(123, 159);
             cmbColorDepth.Name = "cmbColorDepth";
             cmbColorDepth.Size = new System.Drawing.Size(190, 23);
             cmbColorDepth.TabIndex = 12;
@@ -380,7 +393,7 @@ namespace FluentRDP.UI
             // lblColorDepth
             // 
             lblColorDepth.AutoSize = true;
-            lblColorDepth.Location = new System.Drawing.Point(6, 137);
+            lblColorDepth.Location = new System.Drawing.Point(6, 162);
             lblColorDepth.Name = "lblColorDepth";
             lblColorDepth.Size = new System.Drawing.Size(74, 15);
             lblColorDepth.TabIndex = 11;
@@ -560,7 +573,7 @@ namespace FluentRDP.UI
             grpExperience.Controls.Add(chkPinConnectionBar);
             grpExperience.Controls.Add(chkDisplayConnectionBar);
             grpExperience.Controls.Add(lbBadgeColor);
-            grpExperience.Location = new System.Drawing.Point(349, 230);
+            grpExperience.Location = new System.Drawing.Point(349, 255);
             grpExperience.Name = "grpExperience";
             grpExperience.Size = new System.Drawing.Size(326, 102);
             grpExperience.TabIndex = 3;
@@ -692,6 +705,7 @@ namespace FluentRDP.UI
         private System.Windows.Forms.CheckBox chkAutoResize;
         private System.Windows.Forms.ComboBox cmbScreenMode;
         private System.Windows.Forms.CheckBox chkSmartSizing;
+        private System.Windows.Forms.CheckBox chkLocalScaling;
         private System.Windows.Forms.ComboBox cmbScaleFactor;
         private System.Windows.Forms.Label lblScaleFactor;
         private System.Windows.Forms.ComboBox cmbColorDepth;
