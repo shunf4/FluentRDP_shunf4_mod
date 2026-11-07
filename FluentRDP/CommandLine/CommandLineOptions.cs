@@ -139,8 +139,12 @@ internal class CommandLineOptions
                 (uint? v) => settings.Connection.ScaleFactor = v },
             { "smart-sizing", "Enable SmartSizing (bitmap scaling)",
                 v => settings.Connection.SmartSizing = v != null ? true: null },
-            { "local-scaling", "Scale the remote desktop locally to fit the window, preserving the aspect ratio (keeps the remote resolution fixed)",
-                v => settings.Connection.LocalScaling = v != null ? true: null },
+            { "local-scaling", "Scale the remote desktop locally, preserving the aspect ratio (fit)",
+                v => settings.Connection.LocalScaling = v != null ? LocalScalingMode.Fit : null },
+            { "local-scaling-mode=", "Local scaling mode: off, fit (keep aspect ratio), stretch (fill, ignore aspect ratio)",
+                v => settings.Connection.LocalScaling = ParseLocalScalingMode(v) },
+            { "stretch-to-fill", "Scale locally to fill the window, ignoring the aspect ratio",
+                v => settings.Connection.LocalScaling = v != null ? LocalScalingMode.Stretch : null },
             { "no-auto-resize", "Disable automatic resize on window resize",
                 v => settings.Connection.AutoResize = v != null ? false: null },
             { "f|fullscreen", "Start in full-screen mode",
@@ -319,6 +323,34 @@ internal class CommandLineOptions
     }
 
     /// <summary>
+    /// Parses a local scaling mode string to LocalScalingMode enum
+    /// </summary>
+    private static LocalScalingMode? ParseLocalScalingMode(string? value)
+    {
+        if (value == null)
+            return null;
+
+        switch (value.ToLowerInvariant())
+        {
+            case "off":
+            case "none":
+            case "0":
+                return LocalScalingMode.Off;
+            case "fit":
+            case "keep-aspect":
+            case "keep-aspect-ratio":
+            case "1":
+                return LocalScalingMode.Fit;
+            case "stretch":
+            case "fill":
+            case "2":
+                return LocalScalingMode.Stretch;
+            default:
+                throw new OptionException($"Invalid local scaling mode: {value}. Valid values are: off, fit, stretch (or 0, 1, 2)", "local-scaling-mode");
+        }
+    }
+
+    /// <summary>
     /// Parses a keyboard mode string to KeyboardMode enum
     /// </summary>
     private static KeyboardMode? ParseKeyboardMode(string? value)
@@ -420,6 +452,8 @@ internal class CommandLineOptions
                 --scale, --scale-factor <pct>   DPI scale: 100, 125, 150, 200, etc. (0 = auto, default: 0)
                 --smart-sizing                  Enable SmartSizing (bitmap scaling)
                 --local-scaling                 Scale locally to fit window, preserving aspect ratio
+                --local-scaling-mode <mode>     off, fit (keep aspect ratio), stretch (fill, ignore aspect ratio)
+                --stretch-to-fill               Scale locally to fill the window, ignoring aspect ratio
                 --no-auto-resize                Disable auto-resize on window resize
                 -f, --fullscreen                Start in fullscreen mode
                 --all-monitors, --multimon      Use all monitors (span across monitors)

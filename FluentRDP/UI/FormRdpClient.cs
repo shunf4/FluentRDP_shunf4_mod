@@ -50,7 +50,7 @@ public partial class FormRdpClient : Form
         _formSystemMenuService.FullScreenRequested += (_, _) => ToggleFullScreen();
         _formSystemMenuService.SettingsRequested += (_, _) => ShowSettings();
         _formSystemMenuService.ZoomLevelRequested += (_, e) => SetZoomLevel(e.ZoomLevel);
-        _formSystemMenuService.LocalScalingRequested += (_, _) => ToggleLocalScaling();
+        _formSystemMenuService.LocalScalingRequested += (_, e) => SetLocalScalingMode(e.Mode);
 
         _rdpService = new RdpClientService(panelRdp);
         _rdpService.Connected += RdpService_Connected;
@@ -139,7 +139,7 @@ public partial class FormRdpClient : Form
 
         _appSettings = settingsDialog.UpdatedSettings;
         _formSystemMenuService.UpdateZoomCheckmarks(_appSettings.Connection.ScaleFactor);
-        _formSystemMenuService.UpdateLocalScalingCheckmark(_appSettings.Connection.LocalScaling);
+        _formSystemMenuService.UpdateLocalScalingCheckmarks(_appSettings.Connection.LocalScaling);
         _rdpService.FullScreen = _appSettings.Connection.ScreenMode == ScreenMode.FullScreen;
         _rdpService.Reconnect(_appSettings.Connection);
         _formSizeEnforcementService.IsActive = _appSettings.Connection.AutoResize == true;
@@ -202,11 +202,11 @@ public partial class FormRdpClient : Form
         _formSystemMenuService.UpdateZoomCheckmarks(_appSettings.Connection.ScaleFactor);
     }
 
-    private void ToggleLocalScaling()
+    private void SetLocalScalingMode(LocalScalingMode mode)
     {
-        _appSettings.Connection.LocalScaling = _appSettings.Connection.LocalScaling != true;
+        _appSettings.Connection.LocalScaling = mode;
         _rdpService.Reconnect(_appSettings.Connection);
-        _formSystemMenuService.UpdateLocalScalingCheckmark(_appSettings.Connection.LocalScaling);
+        _formSystemMenuService.UpdateLocalScalingCheckmarks(mode);
     }
 
     private void SetFullScreenMode(bool isFullScreen, bool isMultiMonitor)
@@ -287,7 +287,7 @@ public partial class FormRdpClient : Form
         _formSizeEnforcementService.AttachToWindow(this);
         _formSystemMenuService.AttachToWindow(this);
         _formSystemMenuService.UpdateZoomCheckmarks(_appSettings.Connection.ScaleFactor);
-        _formSystemMenuService.UpdateLocalScalingCheckmark(_appSettings.Connection.LocalScaling);
+        _formSystemMenuService.UpdateLocalScalingCheckmarks(_appSettings.Connection.LocalScaling);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

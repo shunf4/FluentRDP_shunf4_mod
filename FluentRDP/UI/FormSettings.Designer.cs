@@ -53,7 +53,8 @@ namespace FluentRDP.UI
             chkAutoResize = new System.Windows.Forms.CheckBox();
             cmbScreenMode = new System.Windows.Forms.ComboBox();
             chkSmartSizing = new System.Windows.Forms.CheckBox();
-            chkLocalScaling = new System.Windows.Forms.CheckBox();
+            cmbLocalScaling = new System.Windows.Forms.ComboBox();
+            lblLocalScaling = new System.Windows.Forms.Label();
             cmbScaleFactor = new System.Windows.Forms.ComboBox();
             lblScaleFactor = new System.Windows.Forms.Label();
             cmbColorDepth = new System.Windows.Forms.ComboBox();
@@ -249,7 +250,8 @@ namespace FluentRDP.UI
             grpDisplay.Controls.Add(chkAutoResize);
             grpDisplay.Controls.Add(cmbScreenMode);
             grpDisplay.Controls.Add(chkSmartSizing);
-            grpDisplay.Controls.Add(chkLocalScaling);
+            grpDisplay.Controls.Add(cmbLocalScaling);
+            grpDisplay.Controls.Add(lblLocalScaling);
             grpDisplay.Controls.Add(cmbScaleFactor);
             grpDisplay.Controls.Add(lblScaleFactor);
             grpDisplay.Controls.Add(cmbColorDepth);
@@ -352,16 +354,24 @@ namespace FluentRDP.UI
             chkSmartSizing.UseVisualStyleBackColor = true;
             chkSmartSizing.CheckedChanged += chkSmartSizing_CheckedChanged;
             // 
-            // chkLocalScaling
+            // lblLocalScaling
             // 
-            chkLocalScaling.AutoSize = true;
-            chkLocalScaling.Location = new System.Drawing.Point(123, 105);
-            chkLocalScaling.Name = "chkLocalScaling";
-            chkLocalScaling.Size = new System.Drawing.Size(190, 19);
-            chkLocalScaling.TabIndex = 9;
-            chkLocalScaling.Text = "Local scaling (keep aspect ratio)";
-            chkLocalScaling.UseVisualStyleBackColor = true;
-            chkLocalScaling.CheckedChanged += chkLocalScaling_CheckedChanged;
+            lblLocalScaling.AutoSize = true;
+            lblLocalScaling.Location = new System.Drawing.Point(6, 108);
+            lblLocalScaling.Name = "lblLocalScaling";
+            lblLocalScaling.Size = new System.Drawing.Size(75, 15);
+            lblLocalScaling.TabIndex = 9;
+            lblLocalScaling.Text = "Local scaling:";
+            // 
+            // cmbLocalScaling
+            // 
+            cmbLocalScaling.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cmbLocalScaling.FormattingEnabled = true;
+            cmbLocalScaling.Location = new System.Drawing.Point(123, 105);
+            cmbLocalScaling.Name = "cmbLocalScaling";
+            cmbLocalScaling.Size = new System.Drawing.Size(190, 23);
+            cmbLocalScaling.TabIndex = 9;
+            cmbLocalScaling.SelectedIndexChanged += cmbLocalScaling_SelectedIndexChanged;
             // 
             // cmbScaleFactor
             // 
@@ -705,7 +715,8 @@ namespace FluentRDP.UI
         private System.Windows.Forms.CheckBox chkAutoResize;
         private System.Windows.Forms.ComboBox cmbScreenMode;
         private System.Windows.Forms.CheckBox chkSmartSizing;
-        private System.Windows.Forms.CheckBox chkLocalScaling;
+        private System.Windows.Forms.ComboBox cmbLocalScaling;
+        private System.Windows.Forms.Label lblLocalScaling;
         private System.Windows.Forms.ComboBox cmbScaleFactor;
         private System.Windows.Forms.Label lblScaleFactor;
         private System.Windows.Forms.ComboBox cmbColorDepth;

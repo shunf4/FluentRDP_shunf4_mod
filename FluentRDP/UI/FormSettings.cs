@@ -73,6 +73,11 @@ public partial class FormSettings : Form
         cmbScaleFactor.Items.Add(new ComboBoxItem<uint?>(500, "500%"));
         cmbScaleFactor.SelectedIndex = 0;
 
+        cmbLocalScaling.Items.Add(new ComboBoxItem<LocalScalingMode?>(LocalScalingMode.Off, "Off"));
+        cmbLocalScaling.Items.Add(new ComboBoxItem<LocalScalingMode?>(LocalScalingMode.Fit, "Fit window (keep aspect ratio)"));
+        cmbLocalScaling.Items.Add(new ComboBoxItem<LocalScalingMode?>(LocalScalingMode.Stretch, "Stretch to fill (ignore aspect ratio)"));
+        cmbLocalScaling.SelectedIndex = 0;
+
         cmbColorDepth.Items.Add(new ComboBoxItem<int?>(15, "High Color (15 bit)"));
         cmbColorDepth.Items.Add(new ComboBoxItem<int?>(16, "High Color (16 bit)"));
         cmbColorDepth.Items.Add(new ComboBoxItem<int?>(24, "True Color (24 bit)"));
@@ -134,7 +139,7 @@ public partial class FormSettings : Form
         cmbHeight.Text = settings.Height.ToString();
         chkAutoResize.CheckState = GetCheckState(settings.AutoResize);
         chkSmartSizing.CheckState = GetCheckState(settings.SmartSizing);
-        chkLocalScaling.CheckState = GetCheckState(settings.LocalScaling);
+        SetComboBoxValue(cmbLocalScaling, settings.LocalScaling ?? LocalScalingMode.Off);
         UpdateScalingControlsState();
         SetComboBoxValue(cmbScaleFactor, settings.ScaleFactor);
         SetComboBoxValue(cmbColorDepth, settings.ColorDepth);
@@ -176,7 +181,7 @@ public partial class FormSettings : Form
         updatedConnectionSettings.Height = string.IsNullOrWhiteSpace(cmbHeight.Text) ? null : int.Parse(cmbHeight.Text);
         updatedConnectionSettings.AutoResize = GetBoolValue(chkAutoResize.CheckState);
         updatedConnectionSettings.SmartSizing = GetBoolValue(chkSmartSizing.CheckState);
-        updatedConnectionSettings.LocalScaling = GetBoolValue(chkLocalScaling.CheckState);
+        updatedConnectionSettings.LocalScaling = GetComboBoxValue<LocalScalingMode?>(cmbLocalScaling);
         updatedConnectionSettings.ScaleFactor = GetComboBoxValue<uint?>(cmbScaleFactor);
         updatedConnectionSettings.ColorDepth = GetComboBoxValue<int?>(cmbColorDepth);
         updatedConnectionSettings.EnableCompression = GetBoolValue(chkEnableCompression.CheckState);
@@ -390,7 +395,7 @@ public partial class FormSettings : Form
             chkAutoResize.Checked = false;
     }
 
-    private void chkLocalScaling_CheckedChanged(object sender, EventArgs e)
+    private void cmbLocalScaling_SelectedIndexChanged(object sender, EventArgs e)
     {
         UpdateScalingControlsState();
         AdjustWidthAndHeightValues();
@@ -398,7 +403,8 @@ public partial class FormSettings : Form
 
     private void UpdateScalingControlsState()
     {
-        var localScalingIsActive = chkLocalScaling.CheckState == CheckState.Checked;
+        var localScalingMode = GetComboBoxValue<LocalScalingMode?>(cmbLocalScaling);
+        var localScalingIsActive = localScalingMode is LocalScalingMode.Fit or LocalScalingMode.Stretch;
         chkAutoResize.Enabled = !localScalingIsActive;
         chkSmartSizing.Enabled = !localScalingIsActive;
     }

@@ -1,3 +1,4 @@
+using FluentRDP.Configuration.Enums;
 using FluentRDP.Events;
 using FluentRDP.Extensions;
 using FluentRDP.Platform;
@@ -29,6 +30,7 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
     private Form? _parentForm;
     private bool _disposed;
     private IntPtr _zoomSubMenu;
+    private IntPtr _localScalingSubMenu;
 
     /// <summary>
     /// Event raised when Connect menu item is clicked
@@ -56,9 +58,9 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
     public event EventHandler<ZoomLevelEventArgs>? ZoomLevelRequested;
 
     /// <summary>
-    /// Event raised when the Local Scaling menu item is clicked
+    /// Event raised when a Local Scaling menu item is clicked
     /// </summary>
-    public event EventHandler? LocalScalingRequested;
+    public event EventHandler<LocalScalingModeEventArgs>? LocalScalingRequested;
 
     /// <summary>
     /// Attaches this service to a window handle and initializes the system menu
@@ -115,19 +117,27 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
     }
 
     /// <summary>
-    /// Updates the checkmark on the Local Scaling menu item
+    /// Updates the checkmarks on the Local Scaling submenu items.
     /// </summary>
-    /// <param name="localScaling">Whether local scaling is enabled</param>
-    public void UpdateLocalScalingCheckmark(bool? localScaling)
+    /// <param name="mode">The current local scaling mode.</param>
+    public void UpdateLocalScalingCheckmarks(LocalScalingMode? mode)
     {
-        var systemMenu = Interop.GetSystemMenu(Handle, false);
-        if (systemMenu == IntPtr.Zero)
+        if (_localScalingSubMenu == IntPtr.Zero)
             return;
 
-        var flags = Interop.MF_BYCOMMAND
-            | (localScaling == true ? Interop.MF_CHECKED : Interop.MF_UNCHECKED);
+        var currentMode = mode ?? LocalScalingMode.Off;
+        foreach (var menuItem in new[]
+        {
+            (LocalScalingMode.Off, Interop.SC_LOCALSCALING_OFF),
+            (LocalScalingMode.Fit, Interop.SC_LOCALSCALING_FIT),
+            (LocalScalingMode.Stretch, Interop.SC_LOCALSCALING_STRETCH)
+        })
+        {
+            var flags = Interop.MF_BYCOMMAND
+                | (menuItem.Item1 == currentMode ? Interop.MF_CHECKED : Interop.MF_UNCHECKED);
 
-        Interop.CheckMenuItem(systemMenu, Interop.SC_LOCALSCALING, flags);
+            Interop.CheckMenuItem(_localScalingSubMenu, menuItem.Item2, flags);
+        }
     }
 
     private void InitializeSystemMenu()
@@ -156,8 +166,14 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
         // Add Zoom submenu to system menu
         Interop.AppendMenu(systemMenu, Interop.MF_POPUP, (int)_zoomSubMenu, "&Zoom");
 
-        // Add Local Scaling toggle
-        Interop.AppendMenu(systemMenu, Interop.MF_STRING, Interop.SC_LOCALSCALING, "Local &Scaling");
+        // Create Local Scaling submenu
+        _localScalingSubMenu = Interop.CreatePopupMenu();
+        Interop.AppendMenu(_localScalingSubMenu, Interop.MF_STRING, Interop.SC_LOCALSCALING_OFF, "Off");
+        Interop.AppendMenu(_localScalingSubMenu, Interop.MF_STRING, Interop.SC_LOCALSCALING_FIT, "Fit window (keep aspect)");
+        Interop.AppendMenu(_localScalingSubMenu, Interop.MF_STRING, Interop.SC_LOCALSCALING_STRETCH, "Stretch to fill (ignore aspect)");
+
+        // Add Local Scaling submenu to system menu
+        Interop.AppendMenu(systemMenu, Interop.MF_POPUP, (int)_localScalingSubMenu, "Local &Scaling");
 
         // Add separator before settings
         Interop.AppendMenu(systemMenu, Interop.MF_SEPARATOR, 0, string.Empty);
@@ -195,8 +211,16 @@ internal sealed class FormSystemMenuService : NativeWindow, IDisposable
                     SettingsRequested?.Invoke(this, EventArgs.Empty);
                     return;
 
-                case Interop.SC_LOCALSCALING:
-                    LocalScalingRequested?.Invoke(this, EventArgs.Empty);
+                case Interop.SC_LOCALSCALING_OFF:
+                    LocalScalingRequested?.Invoke(this, new LocalScalingModeEventArgs(LocalScalingMode.Off));
+                    return;
+
+                case Interop.SC_LOCALSCALING_FIT:
+                    LocalScalingRequested?.Invoke(this, new LocalScalingModeEventArgs(LocalScalingMode.Fit));
+                    return;
+
+                case Interop.SC_LOCALSCALING_STRETCH:
+                    LocalScalingRequested?.Invoke(this, new LocalScalingModeEventArgs(LocalScalingMode.Stretch));
                     return;
 
                 case Interop.SC_ZOOM_100:

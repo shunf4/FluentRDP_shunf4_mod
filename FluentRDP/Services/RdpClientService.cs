@@ -22,6 +22,7 @@ internal sealed class RdpClientService : IDisposable
     private const string RDP_CONTROL_NAME = "rdpControl";
     private const string DESKTOP_SCALE_FACTOR_PROPERTY = "DesktopScaleFactor";
     private const string DEVICE_SCALE_FACTOR_PROPERTY = "DeviceScaleFactor";
+    private const string ENABLE_ZOOM_PROPERTY = "EnableZoom";
 
     private readonly SemaphoreSlim _connectionSemaphore = new(1, 1);
     private readonly Control _container;
@@ -87,7 +88,6 @@ internal sealed class RdpClientService : IDisposable
                 nameof(ConnectionSettings.ScaleFactor),
                 nameof(ConnectionSettings.AutoResize),
                 nameof(ConnectionSettings.SmartSizing),
-                nameof(ConnectionSettings.LocalScaling),
                 nameof(ConnectionSettings.ScreenMode),
                 nameof(ConnectionSettings.BadgeColor),
                 nameof(ConnectionSettings.LastConnected)
@@ -219,9 +219,18 @@ internal sealed class RdpClientService : IDisposable
         Debug.Assert(_connectionSettings is not null);
         Debug.Assert(_rdpClient is not null);
 
-        var localScaling = _connectionSettings.LocalScaling == true;
+        var localScaling = _connectionSettings.LocalScaling is LocalScalingMode.Fit or LocalScalingMode.Stretch;
         var fixedSize = _connectionSettings.AutoResize == false || localScaling;
         var extendedSettings = (IMsRdpExtendedSettings)_rdpClient;
+
+        // EnableZoom must be configured before the connection starts. It allows the
+        // ActiveX control to scale the session above its native resolution while
+        // SmartSizing is active.
+        if (localScaling)
+        {
+            object enableZoom = true;
+            extendedSettings.set_Property(ENABLE_ZOOM_PROPERTY, ref enableZoom);
+        }
 
         #region Connection options
         if (!_connectionSettings.Hostname.TryParseHostAndPort(out var host, out var port))
@@ -441,7 +450,7 @@ internal sealed class RdpClientService : IDisposable
 
         _connectionSettings = connectionSettings.Clone();
 
-        var localScaling = _connectionSettings.LocalScaling == true;
+        var localScaling = _connectionSettings.LocalScaling is LocalScalingMode.Fit or LocalScalingMode.Stretch;
         var isAutoSize = _connectionSettings.AutoResize != false && !localScaling;
         var disconnected = _rdpClient.Connected != 1;
         var useAllMonitors = _connectionSettings.UseAllMonitors == true;
@@ -483,9 +492,12 @@ internal sealed class RdpClientService : IDisposable
         => ApplyLocalScaling();
 
     /// <summary>
-    /// Applies aspect-preserving local scaling by sizing the RDP control to the largest
-    /// rectangle that fits the container. SmartSizing then scales the remote image into
-    /// that rectangle without deforming it; the remote resolution stays unchanged.
+    /// Applies local scaling to the RDP control. In <see cref="LocalScalingMode.Fit"/> mode
+    /// the control is sized to the largest rectangle that fits the container, preserving the
+    /// aspect ratio (pillar/letterbox). In <see cref="LocalScalingMode.Stretch"/> mode the
+    /// control fills the container and the image is stretched to fill it. SmartSizing performs
+    /// the actual scaling, and the EnableZoom extended setting allows upscaling above the
+    /// remote's native resolution. The remote resolution stays unchanged.
     /// </summary>
     private void ApplyLocalScaling()
     {
@@ -496,21 +508,23 @@ internal sealed class RdpClientService : IDisposable
         if (rdpControl == null || rdpClient == null || connectionSettings == null)
             return;
 
-        var enabled = connectionSettings.LocalScaling == true
+        var scalingMode = connectionSettings.LocalScaling ?? LocalScalingMode.Off;
+        var enabled = scalingMode is LocalScalingMode.Fit or LocalScalingMode.Stretch
             && connectionSettings.UseAllMonitors != true
             && !_fullScreen;
 
         if (!enabled)
         {
             rdpClient.AdvancedSettings9.SmartSizing = connectionSettings.SmartSizing == true;
+            RestoreLocalScalingLayout(rdpControl);
+            return;
+        }
 
-            if (_localScalingApplied)
-            {
-                rdpControl.Dock = DockStyle.Fill;
-                _container.BackColor = _originalContainerBackColor;
-                _localScalingApplied = false;
-            }
+        rdpClient.AdvancedSettings9.SmartSizing = true;
 
+        if (scalingMode == LocalScalingMode.Stretch)
+        {
+            RestoreLocalScalingLayout(rdpControl);
             return;
         }
 
@@ -534,12 +548,23 @@ internal sealed class RdpClientService : IDisposable
             rdpControl.Dock = DockStyle.None;
 
         rdpControl.Bounds = new Rectangle(x, y, width, height);
-        rdpClient.AdvancedSettings9.SmartSizing = true;
 
         if (!_localScalingApplied)
         {
             _container.BackColor = Color.Black;
             _localScalingApplied = true;
+        }
+    }
+
+    private void RestoreLocalScalingLayout(AxMsRdpClient10NotSafeForScripting rdpControl)
+    {
+        if (rdpControl.Dock != DockStyle.Fill)
+            rdpControl.Dock = DockStyle.Fill;
+
+        if (_localScalingApplied)
+        {
+            _container.BackColor = _originalContainerBackColor;
+            _localScalingApplied = false;
         }
     }
 
